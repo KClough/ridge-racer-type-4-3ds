@@ -21,8 +21,8 @@ and the 3D slider.
 ## Building
 
 ```sh
-git clone --recursive <this repository>
-cd <its folder>
+git clone --recursive https://github.com/KClough/ridge-racer-type-4-3ds.git
+cd ridge-racer-type-4-3ds
 python3 -I tools/extract.py "R4 - Ridge Racer Type 4 (USA).bin"   # reads your disc into data/disc/
 python3 -I tools/lift.py                                         # translates its code into gen/
 export DEVKITPRO=/opt/devkitpro DEVKITARM=/opt/devkitpro/devkitARM
