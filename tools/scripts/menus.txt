@@ -1,0 +1,12 @@
+# START past the movie, the title, START for the menu, A (circle) on Grand Prix, then Grand Prix's screens
+1200 START 10
+1500 shot
+1800 START 10
+2100 shot
+2600 A 10
+3000 shot
+3300 A 10
+3700 shot
+4000 A 10
+4400 shot
+4500 quit

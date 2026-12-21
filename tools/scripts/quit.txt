@@ -1,0 +1,4 @@
+300 shot
+1200 START 10
+2000 shot
+2100 quit

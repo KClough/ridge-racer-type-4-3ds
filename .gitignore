@@ -1,0 +1,19 @@
+# Made from your disc: never commit these
+/gen/
+/data/disc/
+*.bin
+*.cue
+*.chd
+*.iso
+
+/build/
+/build-3ds/
+*.3dsx
+*.elf
+*.smdh
+*.cia
+__pycache__/
+.DS_Store
+/tools/.azahar.pid
+/tools/azahar-stdout.log
+/tools/out/

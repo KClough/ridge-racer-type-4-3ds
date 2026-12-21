@@ -1,0 +1,8 @@
+1200 START 10
+4000 shot
+4001 shot
+4002 shot
+4003 shot
+4004 shot
+4005 shot
+4010 quit

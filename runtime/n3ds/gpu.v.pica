@@ -1,0 +1,32 @@
+; WipEout XL 3DS port: the PS1 primitives' vertex shader. Positions are the top screen's landscape pixels; z is the
+; vertex's stereo factor (0 on the screen's plane, towards 1 far behind it, negative in front), shifted sideways by
+; eye.x pixels times it (each eye's replay sets eye); the projection maps the screen to clip space. Colour 0-255 -> 0-1.
+
+.fvec projection[4]
+.fvec eye
+
+.constf consts(1.0, 0.0, 0.00392156862745, 0.0)
+
+.out outpos position
+.out outtc0 texcoord0
+.out outclr color
+
+.alias inpos v0
+.alias intex v1
+.alias inclr v2
+
+.proc main
+	mov r0, inpos
+	mul r1, eye, inpos.zzzz
+	add r0.x, inpos.x, r1.x
+	mov r0.z, consts.y
+	mov r0.w, consts.x
+	dp4 r2.x, projection[0], r0
+	dp4 r2.y, projection[1], r0
+	dp4 r2.z, projection[2], r0
+	dp4 r2.w, projection[3], r0
+	mul outpos, inpos.wwww, r2       ; (the depth, 1 for none: the same place, the texture in perspective)
+	mov outtc0, intex
+	mul outclr, consts.zzzz, inclr
+	end
+.end

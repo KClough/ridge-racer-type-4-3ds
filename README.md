@@ -1,0 +1,60 @@
+# Ridge Racer Type 4 on the New Nintendo 3DS
+
+Tools that turn your own copy of the PlayStation game into a native New 3DS program, with stereoscopic 3D. It is a work
+in progress and has not been played from start to finish.
+
+**This repository contains no game code and no game data.** `tools/lift.py` translates the code on your disc into C on
+your own computer, and the runtime here replaces the PlayStation around it. **The program you build contains the game's
+code: do not share it.** The same goes for the `gen/` and `data/disc/` folders.
+
+On a New 3DS, races run at the game's full speed (30 pictures a second), with music, sound effects, memory card saves
+and the 3D slider.
+
+## What you need
+
+- Your own disc image of the US version (SLUS-00797) as CUE/BIN, with one 2352-byte track.
+- A New 3DS, New 3DS XL or New 2DS XL, with custom firmware and the Homebrew Launcher.
+- `/3ds/dspfirm.cdc` on the SD card (dumped with DSP1), for sound.
+- Python 3, and devkitPro's `3ds-dev` packages with a recent GCC. It is built here with GCC 16 on macOS; other setups
+  are untested.
+
+## Building
+
+```sh
+git clone --recursive <this repository>
+cd <its folder>
+python3 -I tools/extract.py "R4 - Ridge Racer Type 4 (USA).bin"   # reads your disc into data/disc/
+python3 -I tools/lift.py                                         # translates its code into gen/
+export DEVKITPRO=/opt/devkitpro DEVKITARM=/opt/devkitpro/devkitARM
+make -f Makefile.3ds -j8
+```
+
+This writes `r4native.3dsx`. Plain `make` builds a test version for macOS that writes pictures instead of opening a
+window.
+
+## Running it
+
+Put `r4native.3dsx` in `/3ds/r4native/` on the SD card, and the CUE and BIN anywhere. If the CUE is not
+`/roms/psx/R4 - Ridge Racer Type 4 (USA).cue`, write its full path in `/3ds/r4native/disc.txt`, for example
+`sdmc:/3ds/r4native/r4.cue`. Saves are kept in `/3ds/r4native/card/`.
+
+The buttons lie as on the PlayStation's pad: B is cross, A circle, Y square, X triangle. The Circle Pad works as the
+D-pad. In a race, tapping the bottom screen moves the speedometer between the screens.
+
+## Known gaps
+
+- Steering is digital only.
+- The original 3DS is not supported.
+- There is no 60 fps mode.
+
+## Thanks
+
+- [wipeout-xl-rewrite](https://github.com/Yash-Singh1/wipeout-xl-rewrite): the graphics, sound and disc layers started
+  from it (a submodule here).
+- [PSXRecomp](https://github.com/omegakatana92/RidgeRacer4Recomp), through RidgeRacer4Recomp: the list of function
+  addresses in `data/functions.txt`.
+- [psx_psyq_signatures](https://github.com/lab313ru/psx_psyq_signatures): the library function names in `data/hle.txt`.
+- [psx-spx](https://psx-spx.consoledev.net/): the hardware documentation.
+
+An unofficial fan project, not connected to Bandai Namco or Sony. License: [MIT](LICENSE) for the code written for this
+project; see the file for what it does not cover.

@@ -1,0 +1,5 @@
+300 shot
+600 shot
+601 shot
+900 shot
+1000 quit
