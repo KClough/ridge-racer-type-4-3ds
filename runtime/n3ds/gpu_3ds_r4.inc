@@ -168,6 +168,8 @@ static LightEvent renderWork, renderDone;
 static volatile int renderBusy, renderQuit;
 double n3dsTimeRender;            /* seconds the render thread spent (the profile) */
 double n3dsTimeGpuWait, n3dsTimeDrawing;   /* of it, waiting for the GPU; and the GPU's own time */
+/* 60 fps study: worst frame per profile window (render thread, GPU), frames drawn, of them stereo, slider sum, aa mode */
+double n3dsRenderMax, n3dsGpuMax, n3dsSliderSum; unsigned n3dsSliderN, n3dsFrames, n3dsStereoFrames; int n3dsAaNow(void);
 
 /* Stereo: a vertex's factor is 1 - STEREO_PLANE / depth (0 at the screen's plane, the HUD's); the slider gives up to
    STEREO_PIXELS of shift each side at factor 1. */
@@ -996,6 +998,8 @@ static void Render(const Frame *f)
     C3D_FrameBegin(0);
     n3dsTimeGpuWait += (double)(svcGetSystemTick() - t0) / SYSCLOCK_ARM11;
     n3dsTimeDrawing += C3D_GetDrawingTime() / 1000.0;   /* (the GPU's time on the last frame) */
+    { double g = C3D_GetDrawingTime() / 1000.0; if (g > n3dsGpuMax) n3dsGpuMax = g; }
+    n3dsFrames++; if (stereo) n3dsStereoFrames++;
     /* (waits for the GPU to finish the last frame, not for the display: the game paces itself) */
     if (aaWanted != aaMode) {
         /* anti-aliasing switched: the pictures' targets made again at the new size (the GPU is past the old ones) */
@@ -1081,8 +1085,9 @@ static void Render(const Frame *f)
         C3D_FrameDrawOn(buffers[f->shown].hud);
     }
     C3D_FrameEnd(GX_CMDLIST_FLUSH);   /* (the commands only: with 0 the whole cache goes, the game's too; vertices and textures are flushed where they are written) */
-    n3dsTimeRender += (double)(svcGetSystemTick() - t0) / SYSCLOCK_ARM11;
+    { double r = (double)(svcGetSystemTick() - t0) / SYSCLOCK_ARM11; n3dsTimeRender += r; if (r > n3dsRenderMax) n3dsRenderMax = r; }
 }
+int n3dsAaNow(void) { return aaMode; }
 
 static void RenderMain(void *arg)
 {
@@ -1670,6 +1675,7 @@ void GpuPresent(int x, int y, int w, int h)
         }
         if (tested) slider = testSlider;
     }
+    n3dsSliderSum += slider; n3dsSliderN++;
     {
         extern int n3dsTestTouch(int *x, int *y);
         static int touching;

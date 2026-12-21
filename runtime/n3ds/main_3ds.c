@@ -22,6 +22,8 @@ void N3dsTrace(const char *fmt, ...);
 double n3dsTimeDisc;   /* (disc.c) seconds spent reading the disc */
 static char discPath[256] = "sdmc:/roms/psx/R4 - Ridge Racer Type 4 (USA).cue";
 static u64 nextField;
+static u64 fieldEnd;
+double mainBusyMax, mainBusyBigSum; unsigned mainBusyOver8, mainBusyOver12;
 static u64 fieldTicks;
 static unsigned slowFields, presented;
 static u64 statStart;
@@ -165,6 +167,15 @@ static void R4Profile(double seconds, unsigned fields)
               (n3dsTimeAudio - lastAudio) * f,
               (unsigned long long)((gpu_primitives - lastPrims) / fields),
               (unsigned long long)((prof_gte_ops - lastOps) / fields));
+    {   /* 60 fps study: worst cases of the window (main core busy per field, render thread and GPU per frame), stereo share, slider */
+        extern double n3dsRenderMax, n3dsGpuMax, n3dsSliderSum; extern unsigned n3dsSliderN, n3dsFrames, n3dsStereoFrames; extern int n3dsAaNow(void);
+        extern double mainBusyMax, mainBusyBigSum; extern unsigned mainBusyOver8, mainBusyOver12;
+        N3dsTrace("peak: main busy max %.1f ms/field (%u fields > 8.3, avg %.1f; %u > 12) | render thread max %.1f gpu max %.1f ms/frame | "
+                  "%u frames, %u stereo, slider avg %.2f, aa %d",
+                  mainBusyMax * 1000.0, mainBusyOver8, mainBusyOver8 ? mainBusyBigSum * 1000.0 / mainBusyOver8 : 0.0, mainBusyOver12, n3dsRenderMax * 1000.0, n3dsGpuMax * 1000.0,
+                  n3dsFrames, n3dsStereoFrames, n3dsSliderN ? n3dsSliderSum / n3dsSliderN : 0.0, n3dsAaNow());
+        mainBusyMax = mainBusyBigSum = 0; mainBusyOver8 = mainBusyOver12 = 0; n3dsRenderMax = n3dsGpuMax = n3dsSliderSum = 0; n3dsSliderN = 0; n3dsFrames = n3dsStereoFrames = 0;
+    }
     lastGpuWait = n3dsTimeGpuWait, lastDrawing = n3dsTimeDrawing;
     lastGpu = n3dsTimeGpu, lastPresent = n3dsTimePresent, lastRender = n3dsTimeRender, lastWaitRender = n3dsTimeWaitRender;
     lastOps = prof_gte_ops, lastPrims = gpu_primitives, lastAudio = n3dsTimeAudio;
@@ -238,6 +249,12 @@ void host_present(const uint16_t *vram, int stride, int x, int y, int w, int h, 
         exit(0);
     }
     u64 now = svcGetSystemTick();
+    if (fieldEnd) {   /* 60 fps study: the main core's busy time for this field (from the last field's end to now) */
+        double b = (double)(now - fieldEnd) / SYSCLOCK_ARM11;
+        if (b > mainBusyMax) mainBusyMax = b;
+        if (b > 0.0083) { mainBusyOver8++; mainBusyBigSum += b; }
+        if (b > 0.012) mainBusyOver12++;
+    }
     if (!nextField) {
         nextField = now;
         statStart = now;
@@ -261,6 +278,7 @@ void host_present(const uint16_t *vram, int stride, int x, int y, int w, int h, 
         statStart = svcGetSystemTick();
         slowFields = 0;
     }
+    fieldEnd = svcGetSystemTick();   /* (after the trace lines: their writing is not the game's time) */
 }
 
 static void Fail(const char *msg)

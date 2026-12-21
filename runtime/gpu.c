@@ -41,7 +41,7 @@ int hudWide = 1, hudBelow = 1;
 #else
 int hudWide, hudBelow;   /* (the Mac checks compare the plain picture; R4_WIDE) */
 #endif
-int hudSpeedBelow, gpuWideNow, raceHudNow, trackDrawn;
+int hudSpeedBelow = 1, gpuWideNow, raceHudNow, trackDrawn;   /* (speedometer on the bottom screen by default, 2026-12-21) */
 uint32_t hudBackground = 0x101010FF;
 
 void gpu_reset(void)
@@ -132,8 +132,8 @@ static void Draw(const GpuDrawState *s, const GpuVertex *v, int count)
 {
     /* from (fromX, fromY) in the game's picture to (x, y) on the bottom screen, scale times as big */
     static const struct Place { float fromX, fromY, x, y, scale; } places[2][5] = {
-        {{0}, {0}, {230, 14, 134, 56, 2}, {8, 174, 14, 72, 2}, {0}},
-        {{0}, {0}, {230, 14, 2, 8, 2}, {8, 174, 4, 128, 2}, {232, 152, 160, 78, 2}}};
+        {{0}, {0}, {230, 14, 231, 8, 1}, {8, 174, 14, -20, 2}, {0}},          /* (2026-12-21: times at 1x, both groups at the top) */
+        {{0}, {0}, {230, 14, 8, 8, 1}, {8, 174, -6, 62, 2}, {232, 152, 160, 4, 2}}};
     GpuVertex moved[6];
     const GpuVertex *out = v;
     if (hudGroup) {
@@ -512,8 +512,8 @@ void gpu_new_picture(void)
     trackAge = trackDrawn ? 0 : trackAge + 1;
     dialAge = dialSeen ? 0 : dialAge + 1;
     trackDrawn = dialSeen = 0;
-    gpuWideNow = hudWide && trackAge < 3;
     raceHudNow = dialAge < 3 && trackAge < 3;
+    gpuWideNow = hudWide && raceHudNow;   /* (races only: menus with the track behind them stay 4:3 like the 2D ones, 2026-12-21) */
 #ifndef __3DS__
     { extern void PreviewNewPicture(void); PreviewNewPicture(); }
 #endif

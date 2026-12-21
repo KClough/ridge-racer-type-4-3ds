@@ -39,7 +39,8 @@ Put `r4native.3dsx` in `/3ds/r4native/` on the SD card, and the CUE and BIN anyw
 `sdmc:/3ds/r4native/r4.cue`. Saves are kept in `/3ds/r4native/card/`.
 
 The buttons lie as on the PlayStation's pad: B is cross, A circle, Y square, X triangle. The Circle Pad works as the
-D-pad. In a race, tapping the bottom screen moves the speedometer between the screens.
+D-pad. Races fill the wide top screen; menus stay 4:3. In a race the bottom screen shows the lap times, the course
+map and the speedometer; tapping it moves the speedometer to the top screen and back.
 
 ## Known gaps
 
