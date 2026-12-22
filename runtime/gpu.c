@@ -41,7 +41,7 @@ int hudWide = 1, hudBelow = 1;
 #else
 int hudWide, hudBelow;   /* (the Mac checks compare the plain picture; R4_WIDE) */
 #endif
-int hudSpeedBelow = 1, gpuWideNow, raceHudNow, trackDrawn;   /* (speedometer on the bottom screen by default, 2026-12-21) */
+int hudSpeedBelow = 0, gpuWideNow, raceHudNow, trackDrawn;   /* (speedometer on the top screen by default; a tap in a race moves it, 1x below) */
 uint32_t hudBackground = 0x101010FF;
 
 void gpu_reset(void)
@@ -133,7 +133,7 @@ static void Draw(const GpuDrawState *s, const GpuVertex *v, int count)
     /* from (fromX, fromY) in the game's picture to (x, y) on the bottom screen, scale times as big */
     static const struct Place { float fromX, fromY, x, y, scale; } places[2][5] = {
         {{0}, {0}, {230, 14, 231, 8, 1}, {8, 174, 14, -20, 2}, {0}},          /* (2026-12-21: times at 1x, both groups at the top) */
-        {{0}, {0}, {230, 14, 8, 8, 1}, {8, 174, -6, 62, 2}, {232, 152, 160, 4, 2}}};
+        {{0}, {0}, {230, 14, 8, 8, 1}, {8, 174, -6, 62, 2}, {224, 140, 216, 8, 1}}};   /* (speedometer 1x, the original size, 2026-12-21) */
     GpuVertex moved[6];
     const GpuVertex *out = v;
     if (hudGroup) {

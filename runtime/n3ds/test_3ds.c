@@ -69,31 +69,109 @@ static void TestInit(void)
     lastTick = svcGetSystemTick();
 }
 
-/* test runs: a line per event, flushed (where a stall happens) */
+/* test runs: a line per event. Lines go to a RAM buffer; a lowest-priority thread on core 1 appends them to
+   trace.txt every 100 ms (WipEout XL: fflush per line cost ~8%, and the SD card's file growth stalled the caller).
+   A stall of the game still reaches the file; a crash loses at most the last 100 ms. Never preallocate the file. */
+#define TRACE_BUF (256 * 1024)
+static char traceBuf[TRACE_BUF], traceOut[TRACE_BUF];
+static size_t traceLen;
+static unsigned traceDropped;
+static LightLock traceLock;
+static LightEvent traceEvent;
+static Thread traceThread;
+static volatile int traceRunning;
+static FILE *traceFile;
+
+static void TraceWrite(void)
+{
+    size_t n;
+    unsigned dropped;
+    LightLock_Lock(&traceLock);
+    n = traceLen;
+    memcpy(traceOut, traceBuf, n);
+    traceLen = 0;
+    dropped = traceDropped;
+    traceDropped = 0;
+    LightLock_Unlock(&traceLock);
+    u64 t0 = svcGetSystemTick();
+    if (n) fwrite(traceOut, 1, n, traceFile);
+    if (dropped) fprintf(traceFile, "trace: %u lines dropped (buffer full)\n", dropped);
+    if (n || dropped) fflush(traceFile);
+    double ms = (double)(svcGetSystemTick() - t0) / SYSCLOCK_ARM11 * 1000;
+    if (ms > 50) {   /* (the SD card stalled this write: logged with the next one) */
+        int len = snprintf(traceOut, 128, "%.3f trace: write took %.0f ms\n", (double)t0 / SYSCLOCK_ARM11, ms);
+        fwrite(traceOut, 1, len, traceFile);
+    }
+}
+
+static void TraceMain(void *arg)
+{
+    (void)arg;
+    while (traceRunning) {
+        LightEvent_WaitTimeout(&traceEvent, 100000000LL);
+        TraceWrite();
+    }
+    TraceWrite();
+}
+
+static void TraceExit(void)
+{
+    if (traceThread) {
+        traceRunning = 0;
+        LightEvent_Signal(&traceEvent);
+        threadJoin(traceThread, U64_MAX);
+        threadFree(traceThread);
+        traceThread = NULL;
+    } else if (traceFile) {
+        TraceWrite();
+    }
+    if (traceFile) fclose(traceFile);
+    traceFile = NULL;
+}
+
 void N3dsTrace(const char *fmt, ...)
 {
-    static FILE *trace;
+    static int traceFailed;
+    char line[512];
+    int len;
     va_list ap;
     if (!testInitDone) {
         TestInit();
     }
-    if (!testOn) {
+    if (!testOn || traceFailed) {
         return;
     }
-    if (!trace) {
-        trace = fopen(TEST_DIR "trace.txt", "w");
-        if (!trace) return;
+    if (!traceFile) {
+        traceFile = fopen(TEST_DIR "trace.txt", "w");
+        if (!traceFile) { traceFailed = 1; return; }
+        LightLock_Init(&traceLock);
+        LightEvent_Init(&traceEvent, RESET_ONESHOT);
+        traceRunning = 1;
+        traceThread = threadCreate(TraceMain, NULL, 16 * 1024, 0x3F, 1, false);
+        if (!traceThread) traceThread = threadCreate(TraceMain, NULL, 16 * 1024, 0x3F, 0, false);
+        atexit(TraceExit);
     }
     {
         u32 tid = 0;
         svcGetThreadId(&tid, CUR_THREAD_HANDLE);
-        fprintf(trace, "%.3f t%lu ", (double)svcGetSystemTick() / SYSCLOCK_ARM11, (unsigned long)tid);
+        len = snprintf(line, sizeof(line), "%.3f t%lu ", (double)svcGetSystemTick() / SYSCLOCK_ARM11, (unsigned long)tid);
     }
     va_start(ap, fmt);
-    vfprintf(trace, fmt, ap);
+    len += vsnprintf(line + len, sizeof(line) - len - 1, fmt, ap);
     va_end(ap);
-    fputc('\n', trace);
-    fflush(trace);
+    if (len > (int)sizeof(line) - 2) len = sizeof(line) - 2;
+    line[len++] = '\n';
+    LightLock_Lock(&traceLock);
+    if (traceLen + len <= TRACE_BUF) {
+        memcpy(traceBuf + traceLen, line, len);
+        traceLen += len;
+    } else {
+        traceDropped++;
+    }
+    LightLock_Unlock(&traceLock);
+    if (!traceThread) {   /* (no thread: write in place, as before) */
+        TraceWrite();
+    }
 }
 
 u32 n3dsTestKeys(void)

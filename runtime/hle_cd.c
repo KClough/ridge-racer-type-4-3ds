@@ -100,7 +100,13 @@ static int LoadSector(int32_t lba)
         }
     }
     const uint8_t *raw = disc ? DiscRawSector(disc, lba) : NULL;
-    prof_ticks[PROF_CD] += host_ticks() - t0;
+    uint64_t dt = host_ticks() - t0;
+    prof_ticks[PROF_CD] += dt;
+    if (dt > host_tick_rate() / 20) {   /* (a read over 50 ms: the SD card stalled; see trace.txt "write") */
+        extern void N3dsTrace(const char *fmt, ...);
+        N3dsTrace("cd: slow read lba %ld %.0f ms (streaming %d, ahead from %ld)", (long)lba, dt * 1000.0 / host_tick_rate(),
+                  streaming, (long)streamPos);
+    }
     if (!raw) {
         return 0;
     }

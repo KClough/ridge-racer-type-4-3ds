@@ -45,7 +45,27 @@ static LightEvent audioEvent;
 static volatile bool audioRunning;
 double n3dsTimeAudio;
 
-void host_audio_lock(void) { if (audioPcm) LightLock_Lock(&audioLock); }
+/* The mixer let the lock go between pieces and took it straight back before a waiting thread woke, so the game
+   could wait for whole buffers of mixing (WipEout XL lost ~15% that way). Waiters are counted; the mixer steps aside
+   while anyone waits (at most 2 ms). n3dsTimeLockWait: the game's time waiting, for the profile. */
+static int lockWaiters;
+double n3dsTimeLockWait;
+void host_audio_lock(void)
+{
+    if (!audioPcm) return;
+    if (LightLock_TryLock(&audioLock) == 0) return;
+    u64 t0 = svcGetSystemTick();
+    __atomic_fetch_add(&lockWaiters, 1, __ATOMIC_SEQ_CST);
+    LightLock_Lock(&audioLock);
+    __atomic_fetch_sub(&lockWaiters, 1, __ATOMIC_SEQ_CST);
+    n3dsTimeLockWait += (double)(svcGetSystemTick() - t0) / SYSCLOCK_ARM11;
+}
+static void LockYield(void)
+{
+    for (int i = 0; i < 100 && __atomic_load_n(&lockWaiters, __ATOMIC_SEQ_CST); i++) {
+        svcSleepThread(20000);
+    }
+}
 void host_audio_unlock(void) { if (audioPcm) LightLock_Unlock(&audioLock); }
 void host_audio_field(void) {}
 
@@ -65,6 +85,7 @@ static void AudioMain(void *arg)
                 u64 t0 = svcGetSystemTick();
                 for (int k = 0; k < AUDIO_FRAMES; k += 32) {
                     audio_render(wb->data_pcm16 + k * 2, 32);   /* (the game waits for the lock at most this long) */
+                    LockYield();
                 }
                 n3dsTimeAudio += (double)(svcGetSystemTick() - t0) / SYSCLOCK_ARM11;
                 DSP_FlushDataCache(wb->data_pcm16, AUDIO_FRAMES * 4);
@@ -150,7 +171,7 @@ static void R4Profile(double seconds, unsigned fields)
 {
     static uint64_t lastTicks[PROF_N], lastOps, lastPrims;
     static double lastGpuWait, lastDrawing;
-    static double lastGpu, lastPresent, lastRender, lastWaitRender, lastAudio;
+    static double lastGpu, lastPresent, lastRender, lastWaitRender, lastAudio, lastLockWait;
     double ms[PROF_N], f = 1000.0 / fields;
     for (int i = 0; i < PROF_N; i++) {
         ms[i] = (double)(prof_ticks[i] - lastTicks[i]) / SYSCLOCK_ARM11 * f;
@@ -160,11 +181,12 @@ static void R4Profile(double seconds, unsigned fields)
     double render = (n3dsTimeRender - lastRender) * f, waitRender = (n3dsTimeWaitRender - lastWaitRender) * f;
     double wall = seconds * f;
     N3dsTrace("prof ms/field: wall %.1f idle %.1f | ot %.1f (gpu record %.1f) gte %.1f cd %.1f present %.1f "
-              "waitrender %.1f | game rest %.1f | render thread %.1f (gpu wait %.1f) gpu %.1f audio %.1f | %llu prims, %llu gte ops per field",
+              "waitrender %.1f | game rest %.1f | render thread %.1f (gpu wait %.1f) gpu %.1f audio %.1f lockwait %.2f | %llu prims, %llu gte ops per field",
               wall, ms[PROF_WAIT], ms[PROF_OT], gpu, ms[PROF_GTE], ms[PROF_CD], present, waitRender,
               wall - ms[PROF_WAIT] - ms[PROF_OT] - ms[PROF_GTE] - ms[PROF_CD] - present - waitRender, render,
               (n3dsTimeGpuWait - lastGpuWait) * f, (n3dsTimeDrawing - lastDrawing) * f,
               (n3dsTimeAudio - lastAudio) * f,
+              (n3dsTimeLockWait - lastLockWait) * f,
               (unsigned long long)((gpu_primitives - lastPrims) / fields),
               (unsigned long long)((prof_gte_ops - lastOps) / fields));
     {   /* 60 fps study: worst cases of the window (main core busy per field, render thread and GPU per frame), stereo share, slider */
@@ -178,7 +200,7 @@ static void R4Profile(double seconds, unsigned fields)
     }
     lastGpuWait = n3dsTimeGpuWait, lastDrawing = n3dsTimeDrawing;
     lastGpu = n3dsTimeGpu, lastPresent = n3dsTimePresent, lastRender = n3dsTimeRender, lastWaitRender = n3dsTimeWaitRender;
-    lastOps = prof_gte_ops, lastPrims = gpu_primitives, lastAudio = n3dsTimeAudio;
+    lastOps = prof_gte_ops, lastPrims = gpu_primitives, lastAudio = n3dsTimeAudio, lastLockWait = n3dsTimeLockWait;
 }
 
 uint16_t host_pad_buttons(int port)
