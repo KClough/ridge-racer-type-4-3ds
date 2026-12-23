@@ -1,0 +1,22 @@
+# RG DS Plus (aarch64 Linux, KMSDRM + OpenGL ES 3 + ALSA); tools/build-rgds.sh runs this in an arm64 container.
+# SDL: where a static SDL 3 is installed
+SDL     ?= /opt/sdl
+XL      := third_party/wipeout-xl-rewrite
+BUILD   := build-rgds
+CC      := gcc
+CFLAGS  := -O2 -g1 -mcpu=cortex-a55 -std=gnu11 -fno-strict-aliasing -fwrapv -fno-common -Wall -Wno-unused-label \
+           -Wno-unused-variable -Wno-unused-but-set-variable -Wno-unused-function \
+           -Iruntime -Iruntime/rgds -Igen -I$(XL)/platform -I$(XL) -Iruntime/mac -I$(SDL)/include $(EXTRA)
+SRC     := $(wildcard gen/*.c) $(addprefix runtime/,runtime.c bios.c hle_etc.c hle_cd.c hle_pad.c io.c gpu.c mdec.c \
+           gte.c audio.c spu_r4.c rgds/gpu_gles.c rgds/main_rgds.c) $(XL)/platform/psx/disc.c
+OBJ     := $(patsubst %.c,$(BUILD)/%.o,$(SRC))
+
+$(BUILD)/r4native: $(OBJ)
+	$(CC) -o $@ $^ $(SDL)/lib/libSDL3.a -lGLESv2 -lm -ldl -lpthread
+
+$(BUILD)/%.o: %.c
+	@mkdir -p $(dir $@)
+	$(CC) $(CFLAGS) -MMD -c $< -o $@
+
+$(BUILD)/gen/%.o $(BUILD)/third_party/%.o: CFLAGS += -w
+-include $(OBJ:.o=.d)

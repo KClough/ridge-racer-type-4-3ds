@@ -1,14 +1,16 @@
-# Ridge Racer Type 4 on the New Nintendo 3DS
+# Ridge Racer Type 4 on the New Nintendo 3DS and the RG DS Plus
 
-Tools that turn your own copy of the PlayStation game into a native New 3DS program, with stereoscopic 3D. It is a work
-in progress and has not been played from start to finish.
+Tools that turn your own copy of the PlayStation game into a native New 3DS program, with stereoscopic 3D, or
+into one for the Anbernic RG DS Plus at its full 1024x768. It is a work in progress and has not been played from start
+to finish.
 
 **This repository contains no game code and no game data.** `tools/lift.py` translates the code on your disc into C on
 your own computer, and the runtime here replaces the PlayStation around it. **The program you build contains the game's
 code: do not share it.** The same goes for the `gen/` and `data/disc/` folders.
 
 On a New 3DS, races run at the game's full speed (30 pictures a second), with music, sound effects, memory card saves
-and the 3D slider.
+and the 3D slider. On the RG DS Plus the 3D scenes held full speed in
+the one session measured so far: see [its section](#rg-ds-plus).
 
 ## What you need
 
@@ -46,11 +48,32 @@ speedometer down (at its original size) and back.
 For timings, create an empty file `/3ds/r4native/test/profile`: the game then writes `trace.txt` and `log.txt` next to
 it. Leave it off for normal play, since writes to a large SD card can stall for a second or two.
 
+## RG DS Plus
+
+The same translated game with an OpenGL ES 3 renderer, on the top screen at 1024x768: filtered, perspective-correct
+textures, sound and memory card saves. It was made for [BananaOS](https://github.com/Bananalinux/BananaLinux); other
+systems are untested.
+
+You need Docker (it builds in an arm64 container, with its own SDL 3) and the same disc image. Run `tools/extract.py` and
+`tools/lift.py` as above, then:
+
+```sh
+tools/build-rgds.sh
+```
+
+Put the disc's CUE and BIN in `out-rgds/r4native/disc/` and copy what is in `out-rgds/` to `roms/ports/` on the card. If
+the game is not in Ports, restart the handheld. Saves are kept in `r4native/card/`, settings are in `r4native/r4.cfg`,
+and `r4native/log.txt` has timings.
+
+The buttons lie as on the PlayStation's pad. Holding Select and Start for half a second quits.
+
 ## Known gaps
 
 - Steering is digital only.
-- The original 3DS is not supported.
+- It hasn't been tested on an original 3DS.
 - There is no 60 fps mode.
+- On the RG DS Plus, saving and loading pass a test on the computer but aren't confirmed on the handheld, the bottom
+  screen stays dark, and antialiasing (`aa` in `r4.cfg`) is untested.
 
 ## Thanks
 
