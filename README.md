@@ -53,7 +53,7 @@ it. Leave it off for normal play, since writes to a large SD card can stall for 
 <p>
   <img src="https://img.shields.io/badge/tested%20on-RG%20DS%20Plus%20only-ffce5f?labelColor=1f3b47" alt="Tested only on the Anbernic RG DS Plus">
   <a href="https://github.com/Bananalinux/BananaLinux"><img src="https://img.shields.io/badge/BananaOS-tested%20on%200.8-ffce5f?labelColor=1f3b47" alt="Tested on BananaOS 0.8"></a>
-  <a href="#rg-ds-plus"><img src="https://img.shields.io/badge/install-build%20from%20source-ffce5f?labelColor=1f3b47" alt="No download: build it from source"></a>
+  <a href="#rg-ds-plus"><img src="https://img.shields.io/badge/install-one%20script%20from%20your%20disc-ffce5f?labelColor=1f3b47" alt="No download: one script builds it from your own disc"></a>
   <img src="https://img.shields.io/badge/status-work%20in%20progress-ffce5f?labelColor=1f3b47" alt="Work in progress">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-ffce5f?labelColor=1f3b47" alt="License: MIT"></a>
 </p>
@@ -62,15 +62,21 @@ The same translated game with an OpenGL ES 3 renderer, on the top screen at 1024
 textures, sound and memory card saves. It was made for [BananaOS](https://github.com/Bananalinux/BananaLinux); other
 systems are untested.
 
-You need Python 3, Docker (it builds in an arm64 container, with its own SDL 3) and the same disc image. Run `tools/extract.py` and
-`tools/lift.py` as above, then:
+There is no download: the program is made from your own disc. You need Git, Python 3, Docker (it builds in an arm64
+container, with its own SDL 3) and the same disc image as CUE and BIN. One script does everything:
 
 ```sh
-tools/build-rgds.sh
+git clone https://github.com/KClough/ridge-racer-type-4-3ds.git
+cd ridge-racer-type-4-3ds
+tools/make-rgds.sh "R4 - Ridge Racer Type 4 (USA).cue"
 ```
 
-Put the disc's CUE and BIN in `out-rgds/r4native/disc/` and copy what is in `out-rgds/` to `roms/ports/` on the card. If
-the game is not in Ports, restart the handheld. Saves are kept in `r4native/card/`, settings are in `r4native/r4.cfg`,
+It reads the disc, translates its code, builds the program, copies your CUE and BIN in, and makes
+`out-rgds/r4-rgds-for-your-card.zip`. Unzip it at the top of the SD card that holds BananaOS (the one with the `roms`
+folder in it). If the game is not in Ports, restart the handheld. **Like everything built here, it contains the game's
+code: don't share it.** When updating, keep the card's `r4native/card/` and `r4native/r4.cfg`.
+
+The steps it runs are `tools/extract.py`, `tools/lift.py` and `tools/build-rgds.sh`, which writes `out-rgds/`. Saves are kept in `r4native/card/`, settings are in `r4native/r4.cfg`,
 and `r4native/log.txt` has timings.
 
 The buttons lie as on the PlayStation's pad. Holding Select and Start for half a second quits.
