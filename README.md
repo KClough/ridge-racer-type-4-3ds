@@ -54,7 +54,7 @@ The same translated game with an OpenGL ES 3 renderer, on the top screen at 1024
 textures, sound and memory card saves. It was made for [BananaOS](https://github.com/Bananalinux/BananaLinux); other
 systems are untested.
 
-You need Docker (it builds in an arm64 container, with its own SDL 3) and the same disc image. Run `tools/extract.py` and
+You need Python 3, Docker (it builds in an arm64 container, with its own SDL 3) and the same disc image. Run `tools/extract.py` and
 `tools/lift.py` as above, then:
 
 ```sh
