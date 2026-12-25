@@ -50,6 +50,14 @@ it. Leave it off for normal play, since writes to a large SD card can stall for 
 
 ## RG DS Plus
 
+<p>
+  <img src="https://img.shields.io/badge/tested%20on-RG%20DS%20Plus%20only-ffce5f?labelColor=1f3b47" alt="Tested only on the Anbernic RG DS Plus">
+  <a href="https://github.com/Bananalinux/BananaLinux"><img src="https://img.shields.io/badge/BananaOS-tested%20on%200.8-ffce5f?labelColor=1f3b47" alt="Tested on BananaOS 0.8"></a>
+  <a href="#rg-ds-plus"><img src="https://img.shields.io/badge/install-build%20from%20source-ffce5f?labelColor=1f3b47" alt="No download: build it from source"></a>
+  <img src="https://img.shields.io/badge/status-work%20in%20progress-ffce5f?labelColor=1f3b47" alt="Work in progress">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-ffce5f?labelColor=1f3b47" alt="License: MIT"></a>
+</p>
+
 The same translated game with an OpenGL ES 3 renderer, on the top screen at 1024x768: filtered, perspective-correct
 textures, sound and memory card saves. It was made for [BananaOS](https://github.com/Bananalinux/BananaLinux); other
 systems are untested.
