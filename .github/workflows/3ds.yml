@@ -1,9 +1,10 @@
-# Builds the New 3DS program (.3dsx and .cia). No disc needed: the program makes the game's code from the player's own disc when it starts.
+# Builds the New 3DS program (.3dsx and .cia); a tag named 3ds-v* also publishes them. No disc needed: the program makes the game's code from the player's own disc when it starts.
 name: 3DS
 
 on:
   push:
     branches: [main]
+    tags: ["3ds-v*"]
   pull_request:
     branches: [main]
   workflow_dispatch:
@@ -42,3 +43,24 @@ jobs:
           name: r4native-3ds
           path: out-3ds/*
           if-no-files-found: error
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/3ds-v')
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: r4native-3ds
+          path: files
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          (cd files && sha256sum -c *.sha256)
+          gh release create "$TAG" files/* --repo "$GITHUB_REPOSITORY" --verify-tag \
+            --prerelease --title "Ridge Racer Type 4 for New 3DS ${TAG#3ds-}" --notes-file RELEASE.md

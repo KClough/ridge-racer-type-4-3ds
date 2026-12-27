@@ -39,7 +39,7 @@ function addresses, `runtime/xlate_meta.inc`.
 
 ## Running it
 
-Install `r4native.cia` with FBI, or put `r4native.3dsx` in `/3ds/r4native/` on the SD card for the Homebrew Launcher. The CUE
+Download `r4native.cia` or `r4native.3dsx` from the [releases](https://github.com/KClough/ridge-racer-type-4-3ds/releases), or build them as above. Install `r4native.cia` with FBI, or put `r4native.3dsx` in `/3ds/r4native/` on the SD card for the Homebrew Launcher. The CUE
 and BIN go anywhere on the card. If the CUE is not
 `/roms/psx/R4 - Ridge Racer Type 4 (USA).cue`, write its full path in `/3ds/r4native/disc.txt`, for example
 `sdmc:/3ds/r4native/r4.cue`. Saves are kept in `/3ds/r4native/card/`.

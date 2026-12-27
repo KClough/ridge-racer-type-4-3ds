@@ -8,7 +8,7 @@ make -f Makefile.3ds -j"${JOBS:-4}"
 [ -z "$(find build-3ds -name 'exe_0*.o' -o -name 'ovl_*.o')" ] || { echo "build-3ds holds translated game code (an older build?): make -f Makefile.3ds clean"; exit 1; }
 cp r4native.3dsx out-3ds/
 "$DEVKITARM/bin/arm-none-eabi-strip" -o out-3ds/r4native.elf r4native.elf
-smdhtool --create "Ridge Racer Type 4" "Ridge Racer Type 4 (needs your own disc image)" "Fan port" cia/icon.png out-3ds/r4native.smdh
+smdhtool --create "Ridge Racer Type 4" "Ridge Racer Type 4" "Fan port" cia/icon.png out-3ds/r4native.smdh
 "${MAKEROM:-makerom}" -f cia -o out-3ds/r4native.cia -elf out-3ds/r4native.elf -rsf cia/r4.rsf -icon out-3ds/r4native.smdh -banner cia/banner.bnr \
   -exefslogo -target t -major 1 -minor 0 -micro "${VERSION:-0}"
 perl cia/check.pl out-3ds/r4native.cia cia/banner.bnr out-3ds/r4native.smdh 000400000F523700
