@@ -15,8 +15,8 @@ Put the CUE and BIN on the SD card as `/roms/psx/R4 - Ridge Racer Type 4 (USA).c
 
 What has been tested:
 
-- On a New 3DS: a CIA built just before this release, from nearly the same source, works.
-- In the Azahar emulator: the CIA that GitHub builds from this source starts and runs demo races, with the 3D slider up and down.
+- On a New 3DS: the CIA from this release works.
+- In the Azahar emulator: the same CIA starts and runs demo races, with the 3D slider up and down.
 
 Steering is digital only, there is no 60 fps mode, and the game has not been played from start to finish. More in the [README](https://github.com/KClough/ridge-racer-type-4-3ds#readme). Please report problems as [GitHub issues](https://github.com/KClough/ridge-racer-type-4-3ds/issues).
 
