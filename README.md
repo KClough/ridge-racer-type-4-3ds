@@ -84,11 +84,12 @@ code: don't share it.** When updating, keep the card's `r4native/card/` and `r4n
 The steps it runs are `tools/extract.py`, `tools/lift.py` and `tools/build-rgds.sh`, which writes `out-rgds/`. Saves are kept in `r4native/card/`, settings are in `r4native/r4.cfg`,
 and `r4native/log.txt` has timings.
 
-The buttons lie as on the PlayStation's pad. Holding Select and Start for half a second quits.
+The buttons lie as on the PlayStation's pad. In races the stick steers by how far you push it; left or right on the D-pad
+gives digital steering again. Holding Select and Start for half a second quits.
 
 ## Known gaps
 
-- Steering is digital only.
+- On the 3DS, steering is digital only.
 - It hasn't been tested on an original 3DS.
 - There is no 60 fps mode.
 - On the RG DS Plus, saving and loading pass a test on the computer but aren't confirmed on the handheld, the bottom

@@ -76,5 +76,6 @@ void host_audio_unlock(void);
 void host_audio_field(void);                    /* (Mac) a field's samples to the WAV capture */
 void host_present(const uint16_t *vram, int stride, int x, int y, int w, int h, int depth24);
 uint16_t host_pad_buttons(int port);            /* PlayStation button bits, 1 = pressed */
-int host_pad_analog(int port, uint8_t out[4]);  /* RX, RY, LX, LY; returns 0 when digital only */
+int host_pad_analog(int port, uint8_t out[4]);  /* RX, RY, LX, LY (0..255, 128 the centre); returns 0 without a stick, 2 with
+                                                   left or right held on the D-pad, else 1 */
 const char *host_disc_path(void);

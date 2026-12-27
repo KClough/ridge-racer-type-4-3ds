@@ -263,7 +263,24 @@ uint16_t host_pad_buttons(int port)
     return b;
 }
 
-int host_pad_analog(int port, uint8_t out[4]) { (void)port; (void)out; return 0; }
+/* The stick's left-right position; STICK_FULL is where it counts as all the way. A script line's bits 16-23 are the position when bit 24 is set. */
+#define STICK_FULL 30000
+int host_pad_analog(int port, uint8_t out[4])
+{
+    unsigned b = 0;
+    int x;
+
+    if (port != 0) return 0;
+    for (int i = 0; i < padLines && padScript[i].field <= (long)field_count; i++) b = padScript[i].buttons;
+    if (b & 0x1000000u) {
+        out[2] = (uint8_t)(b >> 16);
+        return b & 0xA0u ? 2 : 1;
+    }
+    if (!pad) return 0;
+    x = SDL_GetGamepadAxis(pad, SDL_GAMEPAD_AXIS_LEFTX) * 128 / STICK_FULL;
+    out[2] = (uint8_t)(x < -128 ? 0 : x > 127 ? 255 : x + 128);
+    return SDL_GetGamepadButton(pad, SDL_GAMEPAD_BUTTON_DPAD_LEFT) || SDL_GetGamepadButton(pad, SDL_GAMEPAD_BUTTON_DPAD_RIGHT) ? 2 : 1;
+}
 
 /* Select + Start held half a second */
 static void QuitCombo(void)
@@ -340,6 +357,11 @@ void host_present(const uint16_t *vram, int stride, int x, int y, int w, int h, 
             fwrite(vram, 2, (size_t)stride * 512, f);
             fclose(f);
         }
+    }
+    if (getenv("R4_STEER") && field_count % 10 == 0) {   /* the car's controls: steering, accelerator, brake, flags */
+        extern int raceHudNow;
+        fprintf(stderr, "steer %llu race %d: %d %u %u %02x\n", (unsigned long long)field_count, raceHudNow,
+                (int8_t)psx_ram[0xADC88], psx_ram[0xADC89], psx_ram[0xADC8A], psx_ram[0xADC8B]);
     }
     if (getenv("R4_HASH") && field_count % 50 == 0) {
         uint64_t r = Fnv(Fnv(1469598103934665603ull, psx_ram, sizeof(psx_ram)), psx_scratch, sizeof(psx_scratch));

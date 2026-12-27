@@ -65,6 +65,11 @@ static void AudioField(void)
         uint32_t a = (uint32_t)strtoul(getenv("R4_PEEK"), NULL, 16);
         guest_log("f%llu peek %08x: %08x %08x %08x %08x", (unsigned long long)field_count, a, LW(a), LW(a + 4), LW(a + 8), LW(a + 12));
     }
+    if (getenv("R4_STEER") && field_count % 10 == 0) {   /* the car's controls: steering, accelerator, brake, flags */
+        extern int raceHudNow;
+        fprintf(stderr, "steer %llu race %d: %d %u %u %02x\n", (unsigned long long)field_count, raceHudNow,
+                (int8_t)psx_ram[0xADC88], psx_ram[0xADC89], psx_ram[0xADC8A], psx_ram[0xADC8B]);
+    }
     if (getenv("R4_MUSICDBG") && field_count % 120 == 0) {
         char line[512];
         int o = snprintf(line, sizeof(line), "f%llu music", (unsigned long long)field_count);
@@ -130,7 +135,18 @@ uint16_t host_pad_buttons(int port)
     return (uint16_t)b;
 }
 
-int host_pad_analog(int port, uint8_t out[4]) { (void)port; (void)out; return 0; }
+/* a pad line's bits 16-23: the stick's left-right position (0..255), when bit 24 is set */
+int host_pad_analog(int port, uint8_t out[4])
+{
+    unsigned b = 0;
+    if (port != 0) return 0;
+    for (int i = 0; i < padLines && padScript[i].field <= (long)field_count; i++) {
+        b = padScript[i].buttons;
+    }
+    if (!(b & 0x1000000u)) return 0;
+    out[2] = (uint8_t)(b >> 16);
+    return b & 0xA0u ? 2 : 1;
+}
 
 static uint8_t topScreen[400 * 240 * 3];
 uint8_t *gfxGetFramebuffer(int screen, int side, uint16_t *w, uint16_t *h)
