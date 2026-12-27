@@ -45,10 +45,11 @@ and BIN go anywhere on the card. If the CUE is not
 `sdmc:/3ds/r4native/r4.cue`. Saves are kept in `/3ds/r4native/card/`.
 Every start begins with a few seconds of "Preparing the game from your disc".
 
-The buttons lie as on the PlayStation's pad: B is cross, A circle, Y square, X triangle. The Circle Pad works as the
-D-pad. Races fill the wide top screen; menus stay 4:3. In a race the bottom screen shows the lap times and the course
-map at twice its size; the speedometer stays on the top screen. Tapping the bottom screen in a race moves the
-speedometer down (at its original size) and back.
+The buttons lie as on the PlayStation's pad: B is cross, A circle, Y square, X triangle.
+In races the Circle Pad steers by how far you push it, like a DualShock's left stick, and pressing left or right on
+the D-pad gives digital steering again; in menus it works as the D-pad. Races fill the wide top screen; menus stay
+4:3. In a race the bottom screen shows the lap times and the course map at twice its size; the speedometer stays on
+the top screen.
 
 For timings, create an empty file `/3ds/r4native/test/profile`: the game then writes `trace.txt` and `log.txt` next to
 it. Leave it off for normal play, since writes to a large SD card can stall for a second or two.
@@ -89,7 +90,6 @@ gives digital steering again. Holding Select and Start for half a second quits.
 
 ## Known gaps
 
-- On the 3DS, steering is digital only.
 - It hasn't been tested on an original 3DS.
 - There is no 60 fps mode.
 - On the RG DS Plus, saving and loading pass a test on the computer but aren't confirmed on the handheld, the bottom

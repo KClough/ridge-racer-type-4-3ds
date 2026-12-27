@@ -4,7 +4,6 @@
 
 extern int hudWide;         /* setting: the race 40 columns wider each side (the top screen's whole 400) */
 extern int hudBelow;        /* setting: lap times and map on the bottom screen */
-extern int hudSpeedBelow;   /* setting: the speedometer too */
 extern uint32_t hudBackground;   /* the bottom screen's colour in a race, RGBA */
 
 extern int gpuWideNow;      /* the picture being drawn is a race's: its sides are drawn */

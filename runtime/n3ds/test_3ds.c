@@ -11,7 +11,7 @@
 #define TEST_DIR "sdmc:/3ds/r4native/test/"
 #define EVENTS_MAX 512
 
-typedef struct { uint32_t frame, hold; u32 key; int kind; } Event;   /* kind 0 key, 1 shot, 2 quit, 3 touch (key: x << 16 | y) */
+typedef struct { uint32_t frame, hold; u32 key; int kind; } Event;   /* kind 0 key, 1 shot, 2 quit, 3 touch (key: x << 16 | y), 4 Circle Pad (key: x) */
 static Event events[EVENTS_MAX];
 static int eventsLen, testOn, testInitDone;
 static uint32_t frame;
@@ -54,6 +54,8 @@ static void TestInit(void)
         else if (!strncmp(word, "TOUCH:", 6)) {
             unsigned tx, ty;
             if (sscanf(word + 6, "%u,%u", &tx, &ty) == 2) { e->kind = 3; e->key = tx << 16 | ty; }
+        } else if (!strncmp(word, "STICK:", 6)) {
+            e->kind = 4; e->key = (u32)atoi(word + 6);
         } else {
             for (size_t i = 0; i < sizeof(names) / sizeof(names[0]); i++) {
                 if (!strcmp(word, names[i].name)) { e->kind = 0; e->key = names[i].key; }
@@ -187,6 +189,16 @@ u32 n3dsTestKeys(void)
         }
     }
     return keys;
+}
+
+/* test runs: the Circle Pad's left-right position now (script "STICK:x", -155..155) */
+void n3dsTestStick(int *x)
+{
+    for (int i = 0; i < eventsLen; i++) {
+        if (events[i].kind == 4 && frame >= events[i].frame && frame < events[i].frame + events[i].hold) {
+            *x = (int)events[i].key;
+        }
+    }
 }
 
 /* test runs: a touch of the bottom screen held now (script "TOUCH:x,y") */

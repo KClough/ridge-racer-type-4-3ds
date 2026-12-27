@@ -22,6 +22,7 @@
 #define R4_DIR "sdmc:/3ds/r4native/"
 
 u32 n3dsTestKeys(void);
+void n3dsTestStick(int *x);
 void N3dsTrace(const char *fmt, ...);
 
 double n3dsTimeDisc;   /* (disc.c) seconds spent reading the disc */
@@ -235,7 +236,23 @@ uint16_t host_pad_buttons(int port)
     return b;
 }
 
-int host_pad_analog(int port, uint8_t out[4]) { (void)port; (void)out; return 0; }
+/* The Circle Pad reaches about 155 either way and rests within about 20 of 0. */
+#define CIRCLE_FULL 145
+int host_pad_analog(int port, uint8_t out[4])
+{
+    int x;
+    circlePosition c;
+
+    if (port != 0) {
+        return 0;
+    }
+    hidCircleRead(&c);
+    x = c.dx;
+    n3dsTestStick(&x);
+    x = x * 128 / CIRCLE_FULL;
+    out[2] = (uint8_t)(x < -128 ? 0 : x > 127 ? 255 : x + 128);
+    return (hidKeysHeld() | n3dsTestKeys()) & (KEY_DLEFT | KEY_DRIGHT) ? 2 : 1;
+}
 
 /* Leaving (HOME menu close, power): every thread of ours stops before libctru shuts its services down */
 void N3dsGpuExit(void);
@@ -299,8 +316,8 @@ void host_present(const uint16_t *vram, int stride, int x, int y, int w, int h, 
     presented++;
     if (presented % 300 == 0) {
         double s = (double)(svcGetSystemTick() - statStart) / SYSCLOCK_ARM11;
-        N3dsTrace("fields %u: %.1f fields/s over the last 300, %u late, module %d", presented, 300.0 / s, slowFields,
-                  loaded_module());
+        N3dsTrace("fields %u: %.1f fields/s over the last 300, %u late, module %d, stick %d flags %02x", presented, 300.0 / s,
+                  slowFields, loaded_module(), (int8_t)LB(0x800ADC88u), LB(0x800ADC8Bu));   /* (the car's controls: 0x80 = by stick) */
         R4Profile(s, 300);
         statStart = svcGetSystemTick();
         slowFields = 0;

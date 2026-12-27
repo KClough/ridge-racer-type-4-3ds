@@ -282,7 +282,6 @@ int main(int argc, char **argv)
     if (getenv("R4_WIDE")) {
         extern int stereo_margin;
         previewOn = hudWide = hudBelow = 1;
-        hudSpeedBelow = getenv("R4_SPEEDTOP") == NULL;
         stereo_margin += 40;
     }
     io_reset();

@@ -22,8 +22,7 @@
    - A race's HUD (libgpu.c's psxHudLayer) goes to the bottom screen: each buffer has a 320x240 target for it beside
      its picture, cleared when the buffer is drawn into, shown with the buffer (sdmc:/3ds/wipeoutxl/hudtop keeps it
      on the top screen).
-   - Quality (sdmc:/3ds/r4native/gfx.txt, "<aa> <bilinear>", changed by tapping the bottom screen's upper half:
-     left third toggles bilinear, middle perspective, right cycles aa): aa 1 = none, 2 = targets twice as tall in landscape (480 rows, RGBA8) averaged down
+   - Quality (sdmc:/3ds/r4native/gfx.txt, "<aa> <bilinear> <wide> <perspective> <mipmaps> <hud below>"): aa 1 = none, 2 = targets twice as tall in landscape (480 rows, RGBA8) averaged down
      by the display transfer, 4 = 2x2 (RGB565, for video memory); bilinear filters the 3D scene's textures (not the HUD
      or 1:1 sprites), with transparent texels given a neighbour's colour and coordinates on texel centres.
    - Anything else (a drawing area that is not a buffer) is drawn by the software renderer into psxVram (gpu_soft.h),
@@ -1192,16 +1191,6 @@ static int OneToOne(const GpuVertex *v)
     return sa > 0.0f && ta > sa * 0.8f && ta < sa * 1.25f;
 }
 
-static void SaveGfx(void)
-{
-    FILE *g = fopen("sdmc:/3ds/r4native/gfx.txt", "w");
-    if (g) {
-        fprintf(g, "%d %d %d %d %d %d %d\n", aaWanted, bilinear, wide, perspective, mipmaps, hudBelow, hudSpeedBelow);
-        fclose(g);
-    }
-    N3dsTrace("gpu: aa %d, bilinear %d, perspective %d", aaWanted, bilinear, perspective);
-}
-
 /* the race HUD is on the bottom screen (hud.c: its music panel) */
 int N3dsHudBottom(void)
 {
@@ -1273,9 +1262,9 @@ int GpuInit(void)
     hudBottom = !fopen_exists("sdmc:/3ds/wipeoutxl/hudtop");
     {
         FILE *g = fopen("sdmc:/3ds/r4native/gfx.txt", "r");
-        int aa, bi, wi, pe, mi, hb, hs;
+        int aa, bi, wi, pe, mi, hb;
         if (g) {
-            int n = fscanf(g, "%d %d %d %d %d %d %d", &aa, &bi, &wi, &pe, &mi, &hb, &hs);
+            int n = fscanf(g, "%d %d %d %d %d %d", &aa, &bi, &wi, &pe, &mi, &hb);
             if (n >= 2) {
                 aaWanted = aa == 1 || aa == 4 ? aa : 2;
                 bilinear = bi != 0;
@@ -1289,8 +1278,8 @@ int GpuInit(void)
             if (n >= 5) {
                 mipmaps = mi != 0;
             }
-            if (n >= 7) {
-                hudBelow = hb != 0, hudSpeedBelow = hs != 0;
+            if (n >= 6) {   /* (older builds wrote a seventh number, the speedometer's screen: ignored) */
+                hudBelow = hb != 0;
             }
             fclose(g);
         }
@@ -1676,16 +1665,6 @@ void GpuPresent(int x, int y, int w, int h)
         if (tested) slider = testSlider;
     }
     n3dsSliderSum += slider; n3dsSliderN++;
-    {
-        extern int n3dsTestTouch(int *x, int *y);
-        static int touching;
-        int tx, ty, now = (hidKeysHeld() & KEY_TOUCH) != 0 || n3dsTestTouch(&tx, &ty);
-        if (now && !touching && raceHudNow) {
-            hudSpeedBelow = !hudSpeedBelow;   /* (R4: a tap in a race moves the speedometer to the other screen) */
-            SaveGfx();
-        }
-        touching = now;
-    }
     float eye = slider > 0.0f ? slider * STEREO_PIXELS : 0.0f;
     static float lastEye;
     gtePrecision = eye != 0.0f || perspective;
