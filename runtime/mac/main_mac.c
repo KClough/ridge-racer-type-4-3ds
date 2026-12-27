@@ -4,12 +4,18 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <unistd.h>
 #include <time.h>
 
 #include "../hle.h"
 #include "../hud.h"
 #include "psx/spu.h"
+#ifdef R4_XLATE
+#include <sys/mman.h>
+#include "xlate.h"
+#else
 #include "../../gen/lifted.h"
+#endif
 
 static const char *outDir = "/tmp/r4native";
 static long maxFields = 600, shotEvery = 60;
@@ -176,8 +182,27 @@ void host_present(const uint16_t *vram, int stride, int x, int y, int w, int h, 
     }
 }
 
+#ifdef R4_XLATE
+#include <signal.h>
+#include <ucontext.h>
+static uint32_t *codeBase;
+static void Crash(int sig, siginfo_t *si, void *u)
+{
+    const mcontext_t *m = &((ucontext_t *)u)->uc_mcontext;
+    const unsigned long *r = &m->arm_r0;
+    fprintf(stderr, "signal %d at %p, pc %08lx (code + %lx), lr %08lx (code + %lx), field %llu\n", sig, si->si_addr, m->arm_pc,
+            m->arm_pc - (unsigned long)codeBase, m->arm_lr, m->arm_lr - (unsigned long)codeBase, (unsigned long long)field_count);
+    for (int i = 0; i < 16; i++) fprintf(stderr, "r%d %08lx%c", i, r[i], i % 8 == 7 ? 10 : 32);
+    { extern void xl_where(unsigned long); xl_where(m->arm_pc); xl_where(m->arm_lr); }
+    _exit(1);
+}
+#endif
+
 int main(int argc, char **argv)
 {
+#ifdef R4_XLATE
+    { struct sigaction sa = {.sa_sigaction = Crash, .sa_flags = SA_SIGINFO}; sigaction(SIGSEGV, &sa, NULL); sigaction(SIGBUS, &sa, NULL); sigaction(SIGILL, &sa, NULL); }
+#endif
     if (argc < 3) {
         fprintf(stderr, "usage: %s SLUS_007.97 DISC.cue\n", argv[0]);
         return 2;
@@ -211,6 +236,31 @@ int main(int argc, char **argv)
     if (fread(G2H(load), 1, size, f) != size) return 1;
     fclose(f);
 
+#ifdef R4_XLATE
+    {
+        const uint32_t *text[XL_IMAGES];
+        size_t bytes[XL_IMAGES], room = 16 << 20;
+        for (int i = 0; i < XL_IMAGES; i++) {
+            char path[600];
+            snprintf(path, sizeof(path), "%.*s/ovl_%02d.bin", (int)(strrchr(argv[1], '/') - argv[1]), argv[1], xl_module_id(i));
+            f = fopen(i ? path : argv[1], "rb");
+            if (!f) { perror(path); return 1; }
+            void *b = malloc(0x100000);
+            if (!i) fseek(f, 0x800, SEEK_SET);
+            bytes[i] = fread(b, 1, 0x100000, f);
+            text[i] = b;
+            fclose(f);
+        }
+        uint32_t *code = mmap(NULL, room, PROT_READ | PROT_WRITE | PROT_EXEC, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
+        XlStats st;
+        codeBase = code;
+        const char *wrong = xl_translate(text, bytes, code, room, NULL, &st);
+        fprintf(stderr, "translated %u functions, %u instructions to %u bytes in %.2f s\n", st.functions, st.instructions, st.code_bytes, st.seconds);
+        if (wrong) { fprintf(stderr, "%s\n", wrong); return 1; }
+        __builtin___clear_cache((char *)code, (char *)code + room);
+        if (getenv("R4_DUMPCODE")) { FILE *o = fopen(getenv("R4_DUMPCODE"), "wb"); fwrite(code, 1, st.code_bytes, o); fclose(o); fprintf(stderr, "code at %p\n", (void *)code); }
+    }
+#endif
     { extern int gtePrecision; gtePrecision = getenv("R4_PRECISE") != NULL; }
     if (getenv("R4_MARGIN")) { extern int stereo_margin; stereo_margin = atoi(getenv("R4_MARGIN")); }
     if (getenv("R4_WIDE")) {

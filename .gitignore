@@ -10,6 +10,7 @@
 /build-3ds/
 /build-rgds/
 /out-rgds/
+/out-3ds/
 *.3dsx
 *.elf
 *.smdh

@@ -1,11 +1,11 @@
 # Ridge Racer Type 4 on the New Nintendo 3DS and the RG DS Plus
 
-Tools that turn your own copy of the PlayStation game into a native New 3DS program, with stereoscopic 3D, or
-into one for the Anbernic RG DS Plus at its full 1024x768. It is a work in progress and has not been played from start
-to finish.
+Your own copy of the PlayStation game as a native New 3DS program, with stereoscopic 3D, or as one for the Anbernic
+RG DS Plus at its full 1024x768. It is a work in progress and has not been played from start to finish.
 
-**This repository contains no game code and no game data.** `tools/lift.py` translates the code on your disc into C on
-your own computer, and the runtime here replaces the PlayStation around it. **The program you build contains the game's
+**This repository contains no game code and no game data.** The New 3DS program doesn't either: each time it starts, it
+reads the game's code from your disc image and translates it to ARM code in memory (`runtime/xlate.c`). For the RG DS
+Plus, `tools/lift.py` translates the code on your disc into C on your own computer, and **that program contains the game's
 code: do not share it.** The same goes for the `gen/` and `data/disc/` folders.
 
 On a New 3DS, races run at the game's full speed (30 pictures a second), with music, sound effects, memory card saves
@@ -17,28 +17,33 @@ the one session measured so far: see [its section](#rg-ds-plus).
 - Your own disc image of the US version (SLUS-00797) as CUE/BIN, with one 2352-byte track.
 - A New 3DS, New 3DS XL or New 2DS XL, with custom firmware and the Homebrew Launcher.
 - `/3ds/dspfirm.cdc` on the SD card (dumped with DSP1), for sound.
-- Python 3, and devkitPro's `3ds-dev` packages with a recent GCC. It is built here with GCC 16 on macOS; other setups
-  are untested.
 
 ## Building
+
+The program is built without a disc. You need devkitPro's `3ds-dev` packages with a recent GCC (GCC 16 is tested), Python 3, Perl
+and [makerom](https://github.com/3DSGuy/Project_CTR):
 
 ```sh
 git clone --recursive https://github.com/KClough/ridge-racer-type-4-3ds.git
 cd ridge-racer-type-4-3ds
-python3 -I tools/extract.py "R4 - Ridge Racer Type 4 (USA).bin"   # reads your disc into data/disc/
-python3 -I tools/lift.py                                         # translates its code into gen/
 export DEVKITPRO=/opt/devkitpro DEVKITARM=/opt/devkitpro/devkitARM
-make -f Makefile.3ds -j8
+cia/build.sh
 ```
 
-This writes `r4native.3dsx`. Plain `make` builds a test version for macOS that writes pictures instead of opening a
-window.
+This writes `r4native.cia` and `r4native.3dsx` to `out-3ds/`. GitHub Actions does the same for every push to `main`. For the
+`.3dsx` alone, `make -f Makefile.3ds -j8` is enough and needs no makerom.
+
+`tools/extract.py` and `tools/lift.py` make the C version of the code (`gen/`), which the RG DS Plus build and the test build
+for macOS (plain `make`, writes pictures instead of opening a window) use. `tools/mkmeta.py` makes the translator's list of
+function addresses, `runtime/xlate_meta.inc`.
 
 ## Running it
 
-Put `r4native.3dsx` in `/3ds/r4native/` on the SD card, and the CUE and BIN anywhere. If the CUE is not
+Install `r4native.cia` with FBI, or put `r4native.3dsx` in `/3ds/r4native/` on the SD card for the Homebrew Launcher. The CUE
+and BIN go anywhere on the card. If the CUE is not
 `/roms/psx/R4 - Ridge Racer Type 4 (USA).cue`, write its full path in `/3ds/r4native/disc.txt`, for example
 `sdmc:/3ds/r4native/r4.cue`. Saves are kept in `/3ds/r4native/card/`.
+Every start begins with a few seconds of "Preparing the game from your disc".
 
 The buttons lie as on the PlayStation's pad: B is cross, A circle, Y square, X triangle. The Circle Pad works as the
 D-pad. Races fill the wide top screen; menus stay 4:3. In a race the bottom screen shows the lap times and the course
@@ -58,7 +63,7 @@ it. Leave it off for normal play, since writes to a large SD card can stall for 
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-ffce5f?labelColor=1f3b47" alt="License: MIT"></a>
 </p>
 
-The same translated game with an OpenGL ES 3 renderer, on the top screen at 1024x768: filtered, perspective-correct
+The same game, translated to C, with an OpenGL ES 3 renderer, on the top screen at 1024x768: filtered, perspective-correct
 textures, sound and memory card saves. It was made for [BananaOS](https://github.com/Bananalinux/BananaLinux); other
 systems are untested.
 

@@ -4,21 +4,31 @@
 #include <stdlib.h>
 
 #include "cpu.h"
+#ifndef R4_XLATE
 #include "lifted.h"
+#endif
 #include "hle.h"
 
+#ifndef R4_XLATE   /* (else in one block, xlate_mem.S) */
 Cpu cpu;
+uint8_t psx_ram[0x200000] __attribute__((aligned(64)));
+uint8_t psx_scratch[0x400] __attribute__((aligned(64)));
+#endif
 int stereo_margin;
 uint64_t prof_ticks[PROF_N];
 uint64_t prof_gte_ops;
-uint8_t psx_ram[0x200000] __attribute__((aligned(64)));
-uint8_t psx_scratch[0x400] __attribute__((aligned(64)));
 
 #define OVL_BASE 0x801149A8u
 #define OVL_END 0x80130000u
 
+#ifdef R4_XLATE
+const uint32_t *xl_lookup(uint32_t addr);
+int xl_return_address(uint32_t addr);
+void xl_enter(const uint32_t *code);
+#else
 extern const uint32_t return_addresses[];
 extern const int return_address_count;
+#endif
 
 void guest_log(const char *fmt, ...)
 {
@@ -42,6 +52,7 @@ void guest_fatal(const char *fmt, ...)
     exit(1);
 }
 
+#ifndef R4_XLATE
 static GuestFnPtr find(const GuestFn *table, int count, uint32_t addr)
 {
     int lo = 0, hi = count - 1;
@@ -69,11 +80,14 @@ static const struct {
     {13, ovl_13_table, &ovl_13_count},  {14, ovl_14_table, &ovl_14_count}, {15, ovl_15_table, &ovl_15_count},
 };
 
+#endif
+
 int loaded_module(void)
 {
     return (int)LW(OVL_BASE);
 }
 
+#ifndef R4_XLATE
 GuestFnPtr lookup(uint32_t addr)
 {
     uint32_t a = addr | 0x80000000u;
@@ -93,6 +107,8 @@ GuestFnPtr lookup(uint32_t addr)
     return find(exe_table, exe_count, a);
 }
 
+#endif
+
 void dispatch(uint32_t addr)
 {
 #ifdef R4_S3WATCH
@@ -107,7 +123,20 @@ void dispatch(uint32_t addr)
         bios_call(a, cpu.r[9]);
         return;
     }
+#ifdef R4_XLATE
+    GuestFnPtr f = hle_lookup(addr | 0x80000000u);
+    if (f) {
+        f();
+        return;
+    }
+    const uint32_t *code = xl_lookup(addr | 0x80000000u);
+    if (code) {
+        xl_enter(code);
+        return;
+    }
+#else
     GuestFnPtr f = lookup(addr);
+#endif
     if (!f) {
         guest_fatal("no function at %08x (module %d, game mode %u/%u); add it to data/seeds.txt", addr, loaded_module(),
                     LH(0x800F4E1Au), LH(0x800F3BD6u));
@@ -123,6 +152,12 @@ void jump_register(uint32_t target, uint32_t ret)
     if (t == (ret | 0x80000000u)) {
         return;   /* a return through a register other than ra (Namco's renderer links through t8 and others) */
     }
+#ifdef R4_XLATE
+    if (!hle_lookup(t) && !xl_lookup(t) && xl_return_address(t)) {
+        guest_log("jump to return address %08x (not this function's %08x)", t, ret);
+        return;
+    }
+#else
     if (!lookup(target)) {
         /* not a function: a return to a caller further up? (a call's return address) */
         int lo = 0, hi = return_address_count - 1;
@@ -135,6 +170,7 @@ void jump_register(uint32_t target, uint32_t ret)
             if (return_addresses[mid] < t) lo = mid + 1; else hi = mid - 1;
         }
     }
+#endif
     cpu.link = ret;
     dispatch(target);
 }

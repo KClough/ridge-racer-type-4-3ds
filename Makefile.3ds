@@ -1,6 +1,6 @@
 #---------------------------------------------------------------------------------
 # R4 native, Nintendo 3DS build (devkitPro template).  Use the modern devkitARM:
-#   python3 -I tools/extract.py DISC.bin && python3 -I tools/lift.py && make -f Makefile.3ds -j8
+#   make -f Makefile.3ds -j8
 #---------------------------------------------------------------------------------
 .SUFFIXES:
 ifeq ($(strip $(DEVKITARM)),)
@@ -12,9 +12,9 @@ include $(DEVKITARM)/3ds_rules
 XL          :=  $(TOPDIR)/third_party/wipeout-xl-rewrite
 TARGET		:=	r4native
 BUILD		:=	build-3ds
-SOURCES		:=	gen runtime runtime/n3ds
+SOURCES		:=	runtime runtime/n3ds
 DATA		:=	data-3ds
-INCLUDES	:=	runtime gen
+INCLUDES	:=	runtime
 GRAPHICS	:=	gfx
 GFXBUILD	:=	$(BUILD)
 APP_TITLE	:=	R4 native
@@ -25,7 +25,7 @@ ARCH	:=	-march=armv6k -mtune=mpcore -mfloat-abi=hard -mtp=soft
 CFLAGS	:=	-g -O2 -mword-relocations -std=gnu11 -fno-strict-aliasing -fwrapv -fno-common \
 			-Wall -Wno-unused-label -Wno-unused-variable -Wno-unused-but-set-variable -Wno-unused-function \
 			-Wno-incompatible-pointer-types -ffunction-sections $(ARCH)
-CFLAGS	+=	$(INCLUDE) -I$(XL)/platform -I$(XL)/platform/psx -I$(XL)/n3ds -D__3DS__
+CFLAGS	+=	$(INCLUDE) -I$(XL)/platform -I$(XL)/platform/psx -I$(XL)/n3ds -D__3DS__ -DR4_XLATE
 CXXFLAGS	:= $(CFLAGS) -fno-rtti -fno-exceptions
 ASFLAGS	:=	-g $(ARCH)
 LDFLAGS	=	-specs=3dsx.specs -g $(ARCH) -Wl,-Map,$(notdir $*.map)
@@ -47,7 +47,7 @@ export DEPSDIR	:=	$(CURDIR)/$(BUILD)
 CFILES		:=	$(foreach dir,$(SOURCES),$(notdir $(wildcard $(dir)/*.c)))
 CFILES		:=	$(filter-out gpu_renderer.c gpu_gl.c framecap.c audio_sdl.c pad_sdl.c,$(CFILES))
 CPPFILES	:=	$(foreach dir,$(SOURCES),$(notdir $(wildcard $(dir)/*.cpp)))
-SFILES		:=	$(foreach dir,$(SOURCES),$(notdir $(wildcard $(dir)/*.s)))
+SFILES		:=	$(foreach dir,$(SOURCES),$(notdir $(wildcard $(dir)/*.s $(dir)/*.S)))
 PICAFILES	:=	$(foreach dir,$(SOURCES),$(notdir $(wildcard $(dir)/*.v.pica)))
 SHLISTFILES	:=	$(foreach dir,$(SOURCES),$(notdir $(wildcard $(dir)/*.shlist)))
 GFXFILES	:=	$(foreach dir,$(GRAPHICS),$(notdir $(wildcard $(dir)/*.t3s)))
@@ -80,7 +80,7 @@ export T3XHFILES		:=	$(patsubst %.t3s, $(BUILD)/%.h, $(GFXFILES))
 endif
 #---------------------------------------------------------------------------------
 
-export OFILES_SOURCES 	:=	$(CPPFILES:.cpp=.o) $(CFILES:.c=.o) $(SFILES:.s=.o)
+export OFILES_SOURCES 	:=	$(CPPFILES:.cpp=.o) $(CFILES:.c=.o) $(patsubst %.S,%.o,$(SFILES:.s=.o))
 
 export OFILES_BIN	:=	$(addsuffix .o,$(BINFILES)) \
 			$(PICAFILES:.v.pica=.shbin.o) $(SHLISTFILES:.shlist=.shbin.o) \

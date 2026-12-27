@@ -2,7 +2,9 @@
    Replaces the WipEout XL rewrite's gte.c, whose float precise-vertex machinery cost most of a race frame. */
 #include "gte.h"
 
+#ifndef R4_XLATE   /* (else beside the RAM, xlate_mem.S) */
 GteRegs gte;
+#endif
 int gtePrecision;
 
 static uint32_t flag;

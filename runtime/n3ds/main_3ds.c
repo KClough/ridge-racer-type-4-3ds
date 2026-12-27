@@ -11,7 +11,12 @@
 #include <sys/stat.h>
 
 #include "hle.h"
+#ifdef R4_XLATE
+#include <malloc.h>
+#include "xlate.h"
+#else
 #include "lifted.h"
+#endif
 #include "psx/disc.h"
 
 #define R4_DIR "sdmc:/3ds/r4native/"
@@ -317,6 +322,62 @@ static void Fail(const char *msg)
     exit(1);
 }
 
+#ifdef R4_XLATE
+void CodeSled(void);   /* xlate_mem.S: 64 KB of code that does nothing; running it leaves none of what the code cache held */
+
+static void Progress(int done, int total)
+{
+    printf("\x1b[8;0HPreparing the game from your disc: %3d%%", done * 100 / total);
+    gfxFlushBuffers();
+}
+
+/* Translates the disc's code (xlate.c) into executable memory. The program itself holds none of the game. */
+static void Translate(Disc *disc, const uint8_t *exe, uint32_t exeBytes)
+{
+    static const int moduleEntries[XL_IMAGES - 1] = {659, 660, 661, 662, 663, 665, 666, 667, 668};   /* in R4.BIN */
+    static char wrong[200];
+    const uint32_t *text[XL_IMAGES] = {(const uint32_t *)(exe + 0x800)};
+    size_t bytes[XL_IMAGES] = {exeBytes - 0x800};
+    int32_t lba;
+    uint32_t size, *toc = malloc(4 * 2048);
+    if (!DiscFindFile(disc, "R4.BIN", &lba, &size) || !DiscReadData(disc, lba, 4, (uint8_t *)toc) || toc[0] < 669 || toc[0] > 2000) {
+        Fail("R4.BIN cannot be read from the disc");
+    }
+    for (int i = 1; i < XL_IMAGES; i++) {
+        uint32_t from = toc[1 + moduleEntries[i - 1]], sectors = toc[2 + moduleEntries[i - 1]] - from;
+        uint8_t *b = sectors && sectors < 256 ? malloc(sectors * 2048) : NULL;
+        if (!b || !DiscReadData(disc, lba + (int32_t)from, (int)sectors, b)) Fail("R4.BIN's code cannot be read from the disc");
+        int k = 1;   /* (a module begins with its number) */
+        while (k < XL_IMAGES && xl_module_id(k) != *(const int *)b) k++;
+        if (k == XL_IMAGES || text[k]) Fail("R4.BIN is not the US version's (SLUS-00797)");
+        text[k] = (const uint32_t *)b, bytes[k] = sectors * 2048;
+    }
+    free(toc);
+    size_t room = 8 << 20;
+    uint32_t *code = memalign(0x1000, room);
+    if (!code) Fail("not enough memory for the game's code");
+    XlStats st = {0};
+    const char *problem = xl_translate(text, bytes, code, room, Progress, &st);
+    for (int i = 1; i < XL_IMAGES; i++) free((void *)text[i]);
+    N3dsTrace("translated %u functions, %u instructions to %u bytes in %.2f s", st.functions, st.instructions, st.code_bytes, st.seconds);
+    if (problem) { N3dsTrace("%s", problem); Fail(problem); }
+    Handle self = 0;
+    Result r = svcDuplicateHandle(&self, CUR_PROCESS_HANDLE);
+    if (R_SUCCEEDED(r)) r = svcControlProcessMemory(self, (u32)code, 0, room, MEMOP_PROT, MEMPERM_READWRITE | MEMPERM_EXECUTE);
+    if (R_FAILED(r)) {
+        snprintf(wrong, sizeof(wrong), "the console refused memory for code (%08lx); Luma3DS is needed", (unsigned long)r);
+        Fail(wrong);
+    }
+    svcCloseHandle(self);
+    r = svcFlushProcessDataCache(CUR_PROCESS_HANDLE, (u32)code, st.code_bytes);
+    if (R_FAILED(r)) r = GSPGPU_FlushDataCache(code, st.code_bytes);
+    if (R_FAILED(r)) Fail("the game's code could not be written back to memory");
+    CodeSled();
+    CodeSled();
+    printf("\x1b[8;0HThe game is ready (%.1f seconds).            \n", st.seconds);
+}
+#endif
+
 int main(void)
 {
     char error[256];
@@ -359,6 +420,9 @@ int main(void)
     if (!DiscReadData(disc, lba, (int)((size + 2047) / 2048), exe)) {
         Fail("cannot read SLUS_007.97");
     }
+#ifdef R4_XLATE
+    Translate(disc, exe, size);
+#endif
     DiscClose(disc);
     uint32_t pc, load, tsize, sp;
     memcpy(&pc, exe + 0x10, 4);

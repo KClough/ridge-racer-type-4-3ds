@@ -1,0 +1,44 @@
+# Builds the New 3DS program (.3dsx and .cia). No disc needed: the program makes the game's code from the player's own disc when it starts.
+name: 3DS
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    container: devkitpro/devkitarm:20260610
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: true
+      - name: Tool versions
+        run: |
+          "$DEVKITARM/bin/arm-none-eabi-gcc" --version | head -1
+          dkp-pacman -Q libctru citro3d 3dstools || true
+      # 0.19.0 needs a newer glibc than this image has
+      - name: makerom
+        env:
+          URL: https://github.com/3DSGuy/Project_CTR/releases/download/makerom-v0.18.4/makerom-v0.18.4-ubuntu_x86_64.zip
+          SHA256: dd596854718c195c6e3229286be485b122921715555af8ae5cf8e9a465d9f970
+        run: |
+          curl -fsSL --retry 3 -o /tmp/makerom.zip "$URL"
+          echo "$SHA256  /tmp/makerom.zip" | sha256sum -c
+          unzip -o /tmp/makerom.zip -d /tmp/makerom
+          chmod +x /tmp/makerom/makerom
+      - name: Build
+        run: MAKEROM=/tmp/makerom/makerom JOBS="$(nproc)" cia/build.sh
+      - name: Checksums
+        run: cd out-3ds && for f in *.3dsx *.cia; do sha256sum "$f" | tee "$f.sha256"; done
+      - uses: actions/upload-artifact@v7
+        with:
+          name: r4native-3ds
+          path: out-3ds/*
+          if-no-files-found: error
